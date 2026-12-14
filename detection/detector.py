@@ -2,143 +2,101 @@
 import re
 
 
+# ==================================================
+# 1. GENERAL SENSITIVE INFORMATION
+# ==================================================
+
 PATTERNS = {
-    "Email": {
-        "pattern": r"[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}",
-        "explanation": (
-            "An email address may reveal someone's identity "
-            "or allow others to contact them."
-        )
-    },
+    "Email": re.compile(
+        r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b"
+    ),
 
-    "Phone Number": {
-        "pattern": (
-            r"(?<!\d)(?:\+65[\s-]?)?"
-            r"[689]\d{3}[\s-]?\d{4}(?!\d)"
-        ),
-        "explanation": (
-            "A phone number may allow someone to contact "
-            "or identify the person."
-        )
-    },
+    "Phone Number": re.compile(
+        r"(?<!\w)(?:\+65[\s-]?)?[689]\d{3}[\s-]?\d{4}(?!\w)"
+    ),
 
-    "Web Link": {
-        "pattern": r"(?:https?://|www\.)[^\s]+",
-        "explanation": (
-            "A web link may reveal a personal account, "
-            "website or other online destination."
-        )
-    },
+    "Web Link": re.compile(
+        r"\b(?:https?://|www\.)[^\s]+",
+        re.IGNORECASE
+    ),
 
-    "Personal Identifier": {
-        "pattern": r"\b[A-Z]{2,4}[- ]?\d{5,8}\b",
-        "explanation": (
-            "This pattern may match an identifier that "
-            "could be linked to a particular person."
-        )
-    }
+    "Personal Identifier": re.compile(
+        r"\b[STFG]\d{7}[A-Z]\b",
+        re.IGNORECASE
+    )
 }
 
 
-FINANCIAL_PATTERNS = [
-    {
-        "category": "Transaction Reference Number",
-        "label": r"transaction\s+reference\s*(?:number|no\.?)?",
-        "value": r"[A-Z0-9][A-Z0-9-]{4,24}",
-        "explanation": (
-            "A transaction reference number may reveal "
-            "information about a particular transaction."
-        )
-    },
+# ==================================================
+# 2. FINANCIAL HEADING PATTERNS
+# ==================================================
 
-    {
-        "category": "Transaction Reference",
-        "label": r"transaction\s+reference",
-        "value": r"[A-Z0-9][A-Z0-9-]{4,24}",
-        "explanation": (
-            "A transaction reference may reveal information "
-            "about a particular transaction."
-        )
-    },
+FINANCIAL_HEADINGS = {
+    "Account Number": (
+        r"(?:my\s+)?(?:account|acct)"
+        r"(?:\s+(?:number|no\.?))?"
+    ),
 
-    {
-        "category": "Transaction Number",
-        "label": (
-            r"transaction\s*(?:number|no\.?)"
-            r"|txn\s*(?:number|no\.?|ref)?"
-            r"|trans(?:action)?\s*id"
-        ),
-        "value": r"[A-Z0-9][A-Z0-9-]{4,24}",
-        "explanation": (
-            "A transaction number may reveal information "
-            "about a particular transaction."
-        )
-    },
+    "Payment Reference Number": (
+        r"payment\s+reference\s+(?:number|no\.?)"
+    ),
 
-    {
-        "category": "Account Number",
-        "label": (
-            r"account\s*(?:number|no\.?)"
-            r"|account|acct\.?|a/c"
-        ),
-        "value": (
-            r"(?=[A-Z0-9-]{6,30}\b)"
-            r"(?=[A-Z0-9-]*\d)"
-            r"[A-Z0-9]+(?:-[A-Z0-9]+)*"
-        ),
-        "explanation": (
-            "An account number may expose financial "
-            "or account-related information."
-        )
-    },
+    "Transaction Reference Number": (
+        r"transaction\s+reference\s+(?:number|no\.?)"
+    ),
 
-    {
-        "category": "Payment Reference Number",
-        "label": (
-            r"payment\s*reference"
-            r"(?:\s*(?:number|no\.?))?"
-            r"|payment\s*ref(?:erence)?"
-        ),
-        "value": r"[A-Z0-9][A-Z0-9-]{4,24}",
-        "explanation": (
-            "A payment reference may reveal information "
-            "about a particular transaction."
-        )
-    },
+    "Transaction Reference": (
+        r"transaction\s+reference"
+    ),
 
-    {
-        "category": "Reference Number",
-        "label": r"reference\s+number|reference\s+no\.?",
-        "value": r"[A-Z0-9][A-Z0-9-]{4,24}",
-        "explanation": (
-            "A reference number may reveal information "
-            "about a particular transaction."
-        )
-    }
-]
+    "Transaction Number": (
+        r"transaction\s+(?:number|no\.?)"
+    ),
 
-
-HEADING_WORDS = {
-    "account",
-    "acct",
-    "a/c",
-    "number",
-    "no",
-    "no.",
-    "reference",
-    "ref",
-    "ref.",
-    "payment",
-    "transaction",
-    "txn",
-    "trans",
-    "id"
+    "Reference Number": (
+        r"reference\s+(?:number|no\.?)"
+    )
 }
 
+
+# ==================================================
+# 3. FINANCIAL VALUE PATTERNS
+# ==================================================
+
+# Supports:
+# 12345
+# 123456789
+# 123-456-789
+# 12-3-45678
+# 1234-5678-9012
+# 12 - 3 - 45678
+
+ACCOUNT_VALUE_REGEX = (
+    r"[A-Z0-9]+(?:\s*-\s*[A-Z0-9]+)*"
+)
+
+REFERENCE_VALUE_REGEX = (
+    r"[A-Z0-9]+(?:\s*-\s*[A-Z0-9]+)*"
+)
+
+ACCOUNT_VALUE_PATTERN = re.compile(
+    r"^" + ACCOUNT_VALUE_REGEX + r"$",
+    re.IGNORECASE
+)
+
+REFERENCE_VALUE_PATTERN = re.compile(
+    r"^" + REFERENCE_VALUE_REGEX + r"$",
+    re.IGNORECASE
+)
+
+
+# ==================================================
+# 4. OCR WORD SPANS
+# ==================================================
 
 def get_word_spans(text, words):
     """
-    Obtain character positions for OCR words.
+    Maps OCR words to character positions in the line.
     """
 
     spans = []
@@ -146,107 +104,243 @@ def get_word_spans(text, words):
 
     for word in words:
 
-        word_text = word.get("text")
+        if not isinstance(word, dict):
+            continue
 
-        if word_text:
-            position = text.find(word_text, cursor)
+        start = word.get("start")
+        end = word.get("end")
 
-            if position != -1:
-                spans.append({
-                    "start": position,
-                    "end": position + len(word_text),
-                    "coordinates": word["coordinates"]
-                })
+        if (
+            isinstance(start, int)
+            and isinstance(end, int)
+            and 0 <= start < end <= len(text)
+        ):
+            spans.append((start, end, word))
+            cursor = end
+            continue
 
-                cursor = position + len(word_text)
-                continue
+        word_text = str(
+            word.get("text", word.get("word", ""))
+        ).strip()
 
-        if "start" in word and "end" in word:
-            spans.append({
-                "start": word["start"],
-                "end": word["end"],
-                "coordinates": word["coordinates"]
-            })
+        if not word_text:
+            continue
+
+        position = text.find(word_text, cursor)
+
+        if position == -1:
+            position = text.find(word_text)
+
+        if position == -1:
+            continue
+
+        word_end = position + len(word_text)
+
+        spans.append((position, word_end, word))
+        cursor = word_end
 
     return spans
 
 
+# ==================================================
+# 5. COMBINE OCR WORD BOXES INTO ONE BOX
+# ==================================================
+
 def get_bounding_box(line, start, end):
     """
-    Calculate coordinates using ONLY OCR words
-    overlapping with the sensitive value.
+    Returns one combined bounding box:
+
+        (x1, y1, x2, y2)
+
+    This is the format expected by redaction.py.
     """
 
-    word_spans = get_word_spans(
-        line["text"],
-        line["words"]
+    text = line.get("text", "")
+
+    words = (
+        line.get("words")
+        or line.get("tokens")
+        or []
     )
 
-    matched_words = [
-        word["coordinates"]
-        for word in word_spans
-        if (
-            word["start"] < end
-            and word["end"] > start
-        )
-    ]
+    spans = get_word_spans(text, words)
 
-    if not matched_words:
+    boxes = []
+
+    for word_start, word_end, word in spans:
+
+        if word_start < end and word_end > start:
+
+            box = (
+                word.get("coordinates")
+                or word.get("bbox")
+                or word.get("box")
+            )
+
+            if box is None:
+                continue
+
+            # OCR coordinates may be a tuple or list.
+            if (
+                isinstance(box, (list, tuple))
+                and len(box) == 4
+                and all(
+                    isinstance(value, (int, float))
+                    for value in box
+                )
+            ):
+
+                x1, y1, x2, y2 = map(float, box)
+
+                boxes.append((x1, y1, x2, y2))
+
+    if not boxes:
         return None
 
-    x1 = min(box[0] for box in matched_words)
-    y1 = min(box[1] for box in matched_words)
-    x2 = max(box[2] for box in matched_words)
-    y2 = max(box[3] for box in matched_words)
+    # Combine all overlapping word boxes.
+    return (
+        min(box[0] for box in boxes),
+        min(box[1] for box in boxes),
+        max(box[2] for box in boxes),
+        max(box[3] for box in boxes)
+    )
 
-    return (x1, y1, x2, y2)
+
+# ==================================================
+# 6. VALIDATION
+# ==================================================
+
+def is_valid_account_value(value):
+
+    value = value.strip()
+
+    if not ACCOUNT_VALUE_PATTERN.fullmatch(value):
+        return False
+
+    digit_count = sum(
+        character.isdigit()
+        for character in value
+    )
+
+    return 5 <= digit_count <= 30
 
 
-def add_finding(
-    findings,
-    category,
-    matched_text,
-    coordinates,
-    explanation
-):
-    if coordinates is None:
-        return
+def is_valid_reference_value(value):
 
-    findings.append({
+    value = value.strip()
+
+    if not REFERENCE_VALUE_PATTERN.fullmatch(value):
+        return False
+
+    digit_count = sum(
+        character.isdigit()
+        for character in value
+    )
+
+    return 4 <= digit_count <= 30
+
+
+def normalise_heading(text):
+
+    text = text.strip()
+
+    text = re.sub(r"[:#]+$", "", text)
+
+    text = re.sub(r"\s+", " ", text)
+
+    return text
+
+
+# ==================================================
+# 7. CREATE STANDARDISED FINDINGS
+# ==================================================
+
+def create_finding(category, value, coordinates):
+
+    explanations = {
+        "Account Number":
+            "Possible account number detected.",
+
+        "Payment Reference Number":
+            "Possible payment reference number detected.",
+
+        "Transaction Reference Number":
+            "Possible transaction reference number detected.",
+
+        "Transaction Reference":
+            "Possible transaction reference detected.",
+
+        "Transaction Number":
+            "Possible transaction number detected.",
+
+        "Reference Number":
+            "Possible reference number detected.",
+
+        "Email":
+            "Email address detected.",
+
+        "Phone Number":
+            "Phone number detected.",
+
+        "Web Link":
+            "Web link detected.",
+
+        "Personal Identifier":
+            "Possible personal identifier detected."
+    }
+
+    return {
         "category": category,
-        "text": matched_text,
+        "text": value,
         "coordinates": coordinates,
-        "explanation": explanation
-    })
+        "explanation": explanations.get(
+            category,
+            "Potential sensitive information detected."
+        )
+    }
 
 
-def detect_financial_same_line(lines, findings):
-    """
-    Detect financial headings and values on the same line.
-    """
+# ==================================================
+# 8. FINANCIAL DETECTION ON THE SAME LINE
+# ==================================================
 
-    for line in lines:
+def detect_financial_same_line(line):
 
-        text = line["text"]
+    findings = []
 
-        for details in FINANCIAL_PATTERNS:
+    text = line.get("text", "")
 
-            pattern = (
-                r"(?<!\w)(?:"
-                + details["label"]
-                + r")(?!\w)\s*[:#-]?\s*"
-                r"(?P<value>"
-                + details["value"]
-                + r")\b"
+    if not text:
+        return findings
+
+    for category, heading_regex in FINANCIAL_HEADINGS.items():
+
+        value_regex = (
+            ACCOUNT_VALUE_REGEX
+            if category == "Account Number"
+            else REFERENCE_VALUE_REGEX
+        )
+
+        pattern = re.compile(
+            r"(?<!\w)"
+            r"(?P<label>" + heading_regex + r")"
+            r"\s*[:#]?\s*"
+            r"(?P<value>" + value_regex + r")"
+            r"(?![A-Z0-9-])",
+            re.IGNORECASE
+        )
+
+        for match in pattern.finditer(text):
+
+            value = match.group("value")
+
+            valid = (
+                is_valid_account_value(value)
+                if category == "Account Number"
+                else is_valid_reference_value(value)
             )
 
-            match = re.search(
-                pattern,
-                text,
-                re.IGNORECASE
-            )
-
-            if not match:
+            if not valid:
                 continue
 
             start, end = match.span("value")
@@ -257,94 +351,158 @@ def detect_financial_same_line(lines, findings):
                 end
             )
 
-            add_finding(
-                findings,
-                details["category"],
-                match.group("value"),
-                coordinates,
-                details["explanation"]
-            )
+            if coordinates is not None:
+
+                findings.append(
+                    create_finding(
+                        category,
+                        value,
+                        coordinates
+                    )
+                )
+
+    return findings
 
 
-def detect_financial_information(lines, findings):
-    """
-    Detect financial headings and values across multiple lines.
-    """
+# ==================================================
+# 9. FINANCIAL DETECTION BELOW A HEADING
+# ==================================================
 
-    for i in range(len(lines)):
+def detect_financial_next_line(extracted_lines):
 
-        heading_parts = []
+    findings = []
 
-        for j in range(i, min(i + 3, len(lines))):
+    for i, line in enumerate(extracted_lines):
 
-            heading_text = lines[j]["text"].strip()
+        heading = normalise_heading(
+            line.get("text", "")
+        )
 
-            if not heading_text:
-                break
+        if not heading:
+            continue
 
-            cleaned = heading_text.strip(" :#-")
-            tokens = cleaned.lower().split()
+        matched_category = None
+        heading_end_index = i
 
-            if not tokens or not all(
-                token in HEADING_WORDS
-                for token in tokens
+        # Check a heading on one line.
+        for category, heading_regex in FINANCIAL_HEADINGS.items():
+
+            if re.fullmatch(
+                heading_regex,
+                heading,
+                re.IGNORECASE
             ):
+
+                matched_category = category
                 break
 
-            heading_parts.append(cleaned)
-            combined_heading = " ".join(heading_parts)
+        # Check headings split across up to three lines.
+        if matched_category is None:
 
-            for details in FINANCIAL_PATTERNS:
+            combined_heading = heading
+
+            for offset in range(1, 3):
+
+                next_index = i + offset
+
+                if next_index >= len(extracted_lines):
+                    break
+
+                next_part = normalise_heading(
+                    extracted_lines[next_index].get("text", "")
+                )
+
+                if not next_part:
+                    break
 
                 if not re.fullmatch(
-                    details["label"],
-                    combined_heading,
-                    re.IGNORECASE
+                    r"[A-Za-z#:. ]{1,40}",
+                    next_part
                 ):
-                    continue
+                    break
 
-                value_index = j + 1
+                combined_heading += " " + next_part
 
-                while (
-                    value_index < len(lines)
-                    and not lines[value_index]["text"].strip()
-                ):
-                    value_index += 1
+                for category, heading_regex in FINANCIAL_HEADINGS.items():
 
-                if value_index >= len(lines):
-                    continue
+                    if re.fullmatch(
+                        heading_regex,
+                        combined_heading,
+                        re.IGNORECASE
+                    ):
 
-                value_line = lines[value_index]
+                        matched_category = category
+                        heading_end_index = next_index
+                        break
 
-                value_match = re.fullmatch(
-                    r"\s*(?P<value>"
-                    + details["value"]
-                    + r")\s*",
-                    value_line["text"],
-                    re.IGNORECASE
-                )
+                if matched_category:
+                    break
 
-                if not value_match:
-                    continue
+        if matched_category is None:
+            continue
 
-                start, end = value_match.span("value")
+        # Find the first non-empty line after the heading.
+        value_index = heading_end_index + 1
 
-                coordinates = get_bounding_box(
-                    value_line,
-                    start,
-                    end
-                )
+        while value_index < len(extracted_lines):
 
-                add_finding(
-                    findings,
-                    details["category"],
-                    value_match.group("value"),
-                    coordinates,
-                    details["explanation"]
-                )
+            candidate = extracted_lines[value_index].get(
+                "text", ""
+            ).strip()
 
+            if candidate:
                 break
 
+            value_index += 1
+
+        if value_index >= len(extracted_lines):
+            continue
+
+        value_line = extracted_lines[value_index]
+
+        original_text = value_line.get("text", "")
+        value_text = original_text.strip()
+
+        if matched_category == "Account Number":
+
+            valid = is_valid_account_value(value_text)
+
+        else:
+
+            valid = is_valid_reference_value(value_text)
+
+        if not valid:
+            continue
+
+        start = original_text.find(value_text)
+
+        if start == -1:
+            continue
+
+        end = start + len(value_text)
+
+        coordinates = get_bounding_box(
+            value_line,
+            start,
+            end
+        )
+
+        if coordinates is not None:
+
+            findings.append(
+                create_finding(
+                    matched_category,
+                    value_text,
+                    coordinates
+                )
+            )
+
+    return findings
+
+
+# ==================================================
+# 10. MAIN DETECTION FUNCTION
+# ==================================================
 
 def detect_sensitive_information(
     extracted_lines,
@@ -353,21 +511,27 @@ def detect_sensitive_information(
 
     findings = []
 
-    detect_financial_same_line(
-        extracted_lines,
-        findings
-    )
-
-    detect_financial_information(
-        extracted_lines,
-        findings
-    )
-
+    # Financial information on the same line.
     for line in extracted_lines:
 
-        text = line["text"]
+        findings.extend(
+            detect_financial_same_line(line)
+        )
 
-        for category, details in PATTERNS.items():
+    # Financial information below its heading.
+    findings.extend(
+        detect_financial_next_line(extracted_lines)
+    )
+
+    # General sensitive information.
+    for line in extracted_lines:
+
+        text = line.get("text", "")
+
+        if not text:
+            continue
+
+        for category, pattern in PATTERNS.items():
 
             if (
                 category == "Personal Identifier"
@@ -375,11 +539,7 @@ def detect_sensitive_information(
             ):
                 continue
 
-            for match in re.finditer(
-                details["pattern"],
-                text,
-                re.IGNORECASE
-            ):
+            for match in pattern.finditer(text):
 
                 start, end = match.span()
 
@@ -389,16 +549,17 @@ def detect_sensitive_information(
                     end
                 )
 
-                add_finding(
-                    findings,
-                    category,
-                    match.group(),
-                    coordinates,
-                    details["explanation"]
-                )
+                if coordinates is not None:
+
+                    findings.append(
+                        create_finding(
+                            category,
+                            match.group(),
+                            coordinates
+                        )
+                    )
 
     # Remove duplicate findings.
-
     unique_findings = []
     seen = set()
 
@@ -407,12 +568,12 @@ def detect_sensitive_information(
         key = (
             finding["category"],
             finding["text"].lower(),
-            finding["coordinates"]
+            tuple(finding["coordinates"])
         )
 
         if key not in seen:
+
             seen.add(key)
             unique_findings.append(finding)
 
     return unique_findings
-
