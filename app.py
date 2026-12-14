@@ -248,30 +248,7 @@ if st.session_state.scan_signature != image_signature:
 findings = st.session_state.findings
 
 
-# --------------------------------------------------
-# DEBUG SECTION - TEMPORARY
-# --------------------------------------------------
 
-st.subheader("DEBUG: Detected text and coordinates")
-
-for index, finding in enumerate(findings):
-
-    st.write({
-        "ID": index,
-        "Category": finding["category"],
-        "Detected text": finding["text"],
-        "Coordinates": finding["coordinates"]
-    })
-
-
-with st.expander("View raw OCR text"):
-
-    for line in st.session_state.extracted_lines:
-
-        st.write({
-            "OCR text": line["text"],
-            "Word positions": line["words"]
-        })
 
 
 # --------------------------------------------------
