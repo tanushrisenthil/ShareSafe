@@ -9,7 +9,10 @@ from PIL import Image
 from streamlit_drawable_canvas import st_canvas
 
 from detection.ocr import extract_text
-from detection.detector import detect_sensitive_information
+from detection.detector import (
+    detect_sensitive_information,
+    calculate_privacy_risk,
+)
 from processing.redaction import redact_image, image_to_bytes
 
 
@@ -22,17 +25,68 @@ st.set_page_config(
     layout="wide"
 )
 
-st.title("ShareSafe")
-st.subheader("Your Pre-Share Privacy Check")
+# --------------------------------------------------
+# VISUAL DESIGN
+# --------------------------------------------------
 
-st.write(
-    "Scan screenshots for sensitive information "
-    "and redact it before sharing."
+st.markdown(
+    """
+    <style>
+    .stApp {
+        background:
+            radial-gradient(circle at 8% 0%, rgba(83, 75, 180, .20), transparent 28%),
+            linear-gradient(145deg, #101827 0%, #111827 55%, #17152b 100%);
+    }
+    [data-testid="stHeader"] { background: rgba(16, 24, 39, .75); }
+    .block-container { padding-top: 2rem; padding-bottom: 3rem; max-width: 1250px; }
+    .hero {
+        padding: 1.5rem 1.7rem;
+        border: 1px solid rgba(148,163,184,.22);
+        border-radius: 20px;
+        background: linear-gradient(120deg, rgba(49,46,129,.55), rgba(30,41,59,.78));
+        margin-bottom: 1.2rem;
+    }
+    .hero-kicker {
+        color: #A5B4FC; font-size: .78rem; font-weight: 800;
+        letter-spacing: .14em; text-transform: uppercase;
+    }
+    .hero h1 { margin: .35rem 0 .2rem 0; font-size: 2.5rem; }
+    .hero p { color: #CBD5E1; margin: 0; font-size: 1.02rem; }
+    div[data-testid="stMetric"] {
+        background: rgba(30,41,59,.72);
+        border: 1px solid rgba(148,163,184,.20);
+        padding: 1rem; border-radius: 15px;
+    }
+    div[data-testid="stMetricLabel"] { color: #CBD5E1; }
+    div[data-testid="stMetricValue"] { color: #F8FAFC; }
+    div.stButton > button[kind="primary"] {
+        border: 0; border-radius: 11px;
+        background: linear-gradient(90deg, #6366F1, #8B5CF6);
+        font-weight: 700;
+    }
+    div.stDownloadButton > button {
+        border-radius: 11px; font-weight: 700;
+    }
+    .section-note { color: #94A3B8; font-size: .9rem; }
+    </style>
+    """,
+    unsafe_allow_html=True,
 )
 
-st.warning(
-    "Automatic detection can miss information. "
-    "Always inspect your final image."
+st.markdown(
+    """
+    <div class="hero">
+      <div class="hero-kicker">Your pre-share privacy checkpoint</div>
+      <h1>🛡️ ShareSafe</h1>
+      <p>Spot sensitive details. Choose what to hide. Share with more confidence.</p>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+st.info(
+    "ShareSafe helps identify possible sensitive information, but OCR can miss details. "
+    "Review the screenshot and final export yourself before sharing."
 )
 
 
@@ -124,7 +178,7 @@ st.image(
 st.subheader("2. Automatic privacy detection")
 
 include_identifiers = st.checkbox(
-    "Check for possible personal identifiers",
+    "Check for additional identity numbers (such as NRIC / FIN)",
     value=True
 )
 
@@ -166,42 +220,46 @@ findings = st.session_state.findings
 # EXPOSURE MAP
 # --------------------------------------------------
 
-st.subheader("3. Exposure Map")
+st.subheader("3. Privacy exposure dashboard")
 
-if findings:
+risk_summary = calculate_privacy_risk(findings)
+category_counts = Counter(item["category"] for item in findings)
 
-    category_counts = Counter(
-        item["category"] for item in findings
-    )
+metric_cols = st.columns(4)
+metric_cols[0].metric("Potential findings", len(findings))
+metric_cols[1].metric("Risk categories", len(category_counts))
+metric_cols[2].metric("Account numbers", category_counts.get("Account Number", 0))
+metric_cols[3].metric("Payment references", category_counts.get("Payment Reference Number", 0))
 
-    col1, col2 = st.columns(2)
-
-    col1.metric(
-        "Potential risks found",
-        len(findings)
-    )
-
-    col2.metric(
-        "Risk categories",
-        len(category_counts)
-    )
-
-    for category, count in category_counts.items():
-        st.write(f"**{category}:** {count}")
-
-else:
-
-    st.info(
-        "No supported patterns were detected. "
-        "You can still select areas manually."
-    )
+risk_col, detail_col = st.columns([1, 2])
+with risk_col:
+    st.markdown("#### Privacy risk indicator")
+    st.metric("Heuristic score", f'{risk_summary["score"]}/100', risk_summary["level"])
+    st.progress(risk_summary["score"] / 100)
+with detail_col:
+    st.markdown("#### What ShareSafe found")
+    st.write(risk_summary["explanation"])
+    if category_counts:
+        for category, count in sorted(category_counts.items()):
+            st.write(f"**{category}:** {count}")
+    else:
+        st.info(
+            "No supported patterns were detected. You can still select areas manually."
+        )
+st.caption(
+    "Detection uses pattern and label checks. Names, addresses and document details may need manual review; the score is a prioritisation aid, not a safety guarantee."
+)
 
 
 # --------------------------------------------------
 # AUTOMATIC REDACTION SELECTION
 # --------------------------------------------------
 
-st.subheader("4. Select automatic redactions")
+st.subheader("4. Review smart redaction suggestions")
+st.caption(
+    "Review each match before applying it. Labels such as 'Reference Number' "
+    "and 'My Account' should remain visible; only the value should be selected."
+)
 
 selected_ids = []
 
@@ -238,7 +296,7 @@ if findings:
 # MANUAL REDACTION CANVAS
 # --------------------------------------------------
 
-st.subheader("5. Manually select areas to redact")
+st.subheader("5. Fine-tune with manual redaction")
 
 st.write(
     "Automatic redactions are already applied below. "
@@ -407,7 +465,7 @@ if st.button("Clear all manual rectangles"):
 # GENERATE REDACTED IMAGE
 # --------------------------------------------------
 
-st.subheader("6. Generate redacted screenshot")
+st.subheader("6. Create your protected screenshot")
 
 st.write(
     f"Automatic selections: {len(selected_ids)}"
@@ -445,7 +503,7 @@ if (
     and st.session_state.redacted_signature == image_signature
 ):
 
-    st.subheader("7. Final review")
+    st.subheader("7. Before-and-after review")
 
     st.success("Redacted image generated.")
 
