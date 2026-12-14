@@ -61,10 +61,12 @@ PATTERNS = {
         "risk_points": 3,
     },
     "Home Address": {
-        "pattern": (
-            r"\b(?:home\s+address|residential\s+address|address)\s*[:#-]?\s*"
-            r"(?P<value>[^\\n]{5,100})"
-        ),
+         "pattern": (
+             r"\b(?:home\s+address|residential\s+address|address)\s*[:#-]?\s*"
+             r"(?P<value>.+?)(?=\s+(?:postal\s+code|postcode|zip\s+code|"
+             r"passport(?:\s+(?:number|no\.?))?|email(?:\s+address)?|"
+             r"mobile\s+number|phone\s+number)\b|$)"
+    ),
         "explanation": "A home or residential address reveals where someone may live.",
         "risk_points": 4,
     },
