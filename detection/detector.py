@@ -155,7 +155,6 @@ LABEL_ONLY_PATTERNS = [
 ]
 
 
-# Recognises when the next OCR line already starts with another field label.
 FIELD_LABEL_PATTERN = re.compile(
     r"^\s*(?:"
     r"passport(?:\s+(?:number|no\.?))?|"
@@ -182,17 +181,22 @@ def _coordinates_for_span(words, start, end):
     Return the union of OCR word boxes overlapping a text span.
     """
 
-    boxes = [
-        word["coordinates"]
-        for word in words
+    boxes = []
+
+    for word in words:
+        word_start = word.get("start")
+        word_end = word.get("end")
+        coordinates = word.get("coordinates")
+
         if (
-            word.get("start") is not None
-            and word.get("end") is not None
-            and word.get("coordinates") is not None
-            and word["start"] < end
-            and word["end"] > start
-        )
-    ]
+            word_start is None
+            or word_end is None
+            or coordinates is None
+        ):
+            continue
+
+        if word_start < end and word_end > start:
+            boxes.append(coordinates)
 
     if not boxes:
         return None
@@ -281,19 +285,12 @@ def detect_sensitive_information(
 ):
     """
     Detect likely sensitive values in OCR lines.
-
-    Context-based values can be on the same OCR line as
-    their label or on the immediately following line.
-
-    Only the value's OCR word boxes are returned.
     """
 
     findings = []
 
     candidate_lines = list(extracted_lines or [])
 
-    # Join a label-only line with the next line only
-    # when the next line does not start with another label.
     for index in range(len(candidate_lines) - 1):
 
         current = candidate_lines[index]
@@ -317,7 +314,6 @@ def detect_sensitive_information(
                 _make_combined_line(current, next_line)
             )
 
-    # Run detection patterns.
     for line in candidate_lines:
 
         text = line.get("text", "")
@@ -338,9 +334,7 @@ def detect_sensitive_information(
             ):
 
                 start, end = match.span("value")
-
                 raw_value = match.group("value")
-
                 value = raw_value.strip(" ,;")
 
                 if not value:
@@ -352,7 +346,6 @@ def detect_sensitive_information(
                 ):
                     continue
 
-                # Remove surrounding punctuation from coordinates.
                 leading = len(raw_value) - len(raw_value.lstrip(" ,;"))
                 trailing = len(raw_value.rstrip(" ,;"))
 
@@ -376,7 +369,6 @@ def detect_sensitive_information(
                     "risk_points": details["risk_points"],
                 })
 
-    # Remove duplicate findings.
     unique = []
     seen = set()
 
