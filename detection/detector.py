@@ -125,10 +125,16 @@ def detect_sensitive_information(
                 re.IGNORECASE
             ):
 
-                # Cover the entire matched field,
-                # including its label and value.
-                match_start, match_end = match.span()
-                detected_text = match.group()
+                # Redact only the sensitive value.
+                # Keep the field label visible.
+                value_group = match.groupdict().get("value")
+
+                if value_group is not None:
+                    match_start, match_end = match.span("value")
+                    detected_text = value_group
+                else:
+                    match_start, match_end = match.span()
+                    detected_text = match.group()
 
                 matched_words = [
                     word["coordinates"]
