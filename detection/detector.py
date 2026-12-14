@@ -4,7 +4,7 @@ import re
 
 PATTERNS = {
     "Email": {
-        "pattern": r"[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}",
+        "pattern": r"(?P<value>[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,})",
         "explanation": (
             "An email address may reveal someone's identity "
             "or allow others to contact them."
@@ -13,8 +13,8 @@ PATTERNS = {
 
     "Phone Number": {
         "pattern": (
-            r"(?<!\d)(?:\+65[\s-]?)?"
-            r"[689]\d{3}[\s-]?\d{4}(?!\d)"
+            r"(?P<value>(?<!\d)(?:\+65[\s-]?)?"
+            r"[689]\d{3}[\s-]?\d{4}(?!\d))"
         ),
         "explanation": (
             "A phone number may allow someone to contact "
@@ -23,7 +23,7 @@ PATTERNS = {
     },
 
     "Web Link": {
-        "pattern": r"(?:https?://|www\.)[^\s]+",
+        "pattern": r"(?P<value>(?:https?://|www\.)[^\s]+)",
         "explanation": (
             "A web link may reveal a personal account, "
             "website or other online destination."
@@ -34,7 +34,7 @@ PATTERNS = {
         "pattern": (
             r"\b(?:account(?:\s*(?:number|no\.?))?|"
             r"acct\.?|a/c)\s*[:#-]?\s*"
-            r"[A-Z0-9][A-Z0-9-]{5,19}\b"
+            r"(?P<value>[A-Z0-9][A-Z0-9-]{5,19})\b"
         ),
         "explanation": (
             "An account number may expose financial "
@@ -48,7 +48,7 @@ PATTERNS = {
             r"transaction\s*ref(?:erence)?|"
             r"reference\s*(?:number|no\.?)?|"
             r"ref\.?)\s*[:#-]?\s*"
-            r"[A-Z0-9][A-Z0-9-]{4,24}\b"
+            r"(?P<value>[A-Z0-9][A-Z0-9-]{4,24})\b"
         ),
         "explanation": (
             "A payment reference may reveal information "
@@ -92,7 +92,7 @@ PATTERNS = {
     },
 
     "Personal Identifier": {
-        "pattern": r"\b[A-Z]{2,4}[- ]?\d{5,8}\b",
+        "pattern": r"(?P<value>\b[A-Z]{2,4}[- ]?\d{5,8}\b)",
         "explanation": (
             "This pattern may match an identifier that "
             "could be linked to a particular person."
@@ -125,16 +125,8 @@ def detect_sensitive_information(
                 re.IGNORECASE
             ):
 
-                # Redact only the sensitive value.
-                # Keep the field label visible.
-                value_group = match.groupdict().get("value")
-
-                if value_group is not None:
-                    match_start, match_end = match.span("value")
-                    detected_text = value_group
-                else:
-                    match_start, match_end = match.span()
-                    detected_text = match.group()
+                match_start, match_end = match.span("value")
+                detected_text = match.group("value")
 
                 matched_words = [
                     word["coordinates"]
@@ -160,7 +152,6 @@ def detect_sensitive_information(
                     "explanation": details["explanation"]
                 })
 
-    # Remove duplicate findings.
     unique_findings = []
     seen = set()
 
