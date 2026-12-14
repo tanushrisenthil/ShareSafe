@@ -140,6 +140,19 @@ if st.button("Scan screenshot", type="primary"):
             include_identifiers=include_identifiers
         )
 
+        # DEBUG: Display detection results
+        st.write("Detection results:")
+
+        for finding in findings:
+            st.write({
+            "category": finding["category"],
+            "text": finding["text"],
+            "coordinates": finding["coordinates"]
+    })
+
+        st.session_state.findings = findings
+        st.session_state.extracted_lines = extracted_lines
+
         st.session_state.extracted_lines = extracted_lines
         st.session_state.findings = findings
         st.session_state.scan_signature = image_signature
