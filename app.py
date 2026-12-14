@@ -13,6 +13,7 @@ from detection.detector import detect_sensitive_information
 from processing.redaction import redact_image, image_to_bytes
 
 
+
 # --------------------------------------------------
 # PAGE SETUP
 # --------------------------------------------------
