@@ -1,3 +1,4 @@
+
 import re
 
 
@@ -55,6 +56,41 @@ PATTERNS = {
         )
     },
 
+    "Home Address": {
+        "pattern": (
+            r"\b(?:home\s+address|residential\s+address|"
+            r"address)\s*[:#-]?\s*"
+            r"(?P<value>.+)"
+        ),
+        "explanation": (
+            "A home address may reveal where someone lives."
+        )
+    },
+
+    "Postal Code": {
+        "pattern": (
+            r"\b(?:postal\s+code|postcode|zip\s+code|"
+            r"postal)\s*[:#-]?\s*"
+            r"(?P<value>\d{5,6})\b"
+        ),
+        "explanation": (
+            "A postal code may reveal someone's residential "
+            "area when combined with other information."
+        )
+    },
+
+    "Passport Number": {
+        "pattern": (
+            r"\bpassport(?:\s+(?:number|no\.?))?"
+            r"\s*[:#-]?\s*"
+            r"(?P<value>[A-Z0-9]{6,12})\b"
+        ),
+        "explanation": (
+            "A passport number is sensitive identity "
+            "information."
+        )
+    },
+
     "Personal Identifier": {
         "pattern": r"\b[A-Z]{2,4}[- ]?\d{5,8}\b",
         "explanation": (
@@ -88,7 +124,15 @@ def detect_sensitive_information(
                 text,
                 re.IGNORECASE
             ):
-                match_start, match_end = match.span()
+                # Redact only the value, not its label.
+                value_group = match.groupdict().get("value")
+
+                if value_group is not None:
+                    match_start, match_end = match.span("value")
+                    detected_text = value_group
+                else:
+                    match_start, match_end = match.span()
+                    detected_text = match.group()
 
                 matched_words = [
                     word["coordinates"]
@@ -109,12 +153,11 @@ def detect_sensitive_information(
 
                 findings.append({
                     "category": category,
-                    "text": match.group(),
+                    "text": detected_text,
                     "coordinates": (x1, y1, x2, y2),
                     "explanation": details["explanation"]
                 })
 
-    # Remove duplicate findings.
     unique_findings = []
     seen = set()
 
