@@ -124,15 +124,11 @@ def detect_sensitive_information(
                 text,
                 re.IGNORECASE
             ):
-                # Redact only the value, not its label.
-                value_group = match.groupdict().get("value")
 
-                if value_group is not None:
-                    match_start, match_end = match.span("value")
-                    detected_text = value_group
-                else:
-                    match_start, match_end = match.span()
-                    detected_text = match.group()
+                # Cover the entire matched field,
+                # including its label and value.
+                match_start, match_end = match.span()
+                detected_text = match.group()
 
                 matched_words = [
                     word["coordinates"]
@@ -158,6 +154,7 @@ def detect_sensitive_information(
                     "explanation": details["explanation"]
                 })
 
+    # Remove duplicate findings.
     unique_findings = []
     seen = set()
 
