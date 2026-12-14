@@ -1,3 +1,4 @@
+
 import pytesseract
 from pytesseract import Output
 
@@ -38,15 +39,13 @@ def extract_text(image):
         width = data["width"][i]
         height = data["height"][i]
 
-        word_data = {
+        lines.setdefault(key, []).append({
             "text": word,
             "left": left,
             "top": top,
             "right": left + width,
             "bottom": top + height
-        }
-
-        lines.setdefault(key, []).append(word_data)
+        })
 
     extracted_lines = []
 
@@ -54,34 +53,50 @@ def extract_text(image):
         words.sort(key=lambda item: item["left"])
 
         text_parts = []
-        word_positions = []
+        character_positions = []
         current_position = 0
 
         for word in words:
+
             if text_parts:
+                text_parts.append(" ")
                 current_position += 1
 
-            start = current_position
-
             text_parts.append(word["text"])
-            current_position += len(word["text"])
 
-            end = current_position
+            # Estimate individual character positions
+            # within the OCR word rectangle.
+            char_count = len(word["text"])
+            word_width = word["right"] - word["left"]
 
-            word_positions.append({
-                "start": start,
-                "end": end,
-                "coordinates": (
-                    word["left"],
-                    word["top"],
-                    word["right"],
-                    word["bottom"]
+            for char_index, character in enumerate(word["text"]):
+
+                char_left = (
+                    word["left"]
+                    + word_width * char_index / char_count
                 )
-            })
+
+                char_right = (
+                    word["left"]
+                    + word_width * (char_index + 1) / char_count
+                )
+
+                character_positions.append({
+                    "start": current_position,
+                    "end": current_position + 1,
+                    "coordinates": (
+                        round(char_left),
+                        word["top"],
+                        round(char_right),
+                        word["bottom"]
+                    )
+                })
+
+                current_position += 1
 
         extracted_lines.append({
-            "text": " ".join(text_parts),
-            "words": word_positions
+            "text": "".join(text_parts),
+            "words": character_positions
         })
 
     return extracted_lines
